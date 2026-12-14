@@ -84,6 +84,10 @@ public class DifyMetadataSource implements MetadataSource {
                         row.datasetId(),
                         MetadataConverter.toRetrievalMode(row.retrievalMode()),
                         row.collectionName(),
+                        // dense 与全文检索走同一个 Dify 向量库，按 index_struct.type 路由到对应引擎
+                        MetadataConverter.toEngineId(row.vectorStoreType()),
+                        MetadataConverter.toEngineId(row.vectorStoreType()),
+                        null,
                         // 知识库自身 index_struct.type 优先，缺失或本部署不支持时用 rag.engine.* 默认值
                         MetadataConverter.resolveEngineId(row.vectorType(), engineProperties.vector()),
                         MetadataConverter.resolveEngineId(row.vectorType(), engineProperties.fullText()),

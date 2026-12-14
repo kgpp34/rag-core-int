@@ -9,7 +9,7 @@ services:
         # 默认使用已验证可拉取的 amd64 组合，优先保证跨架构构建成功。
         BUILDER_IMAGE: ${BUILDER_IMAGE:-maven:3.9.11-eclipse-temurin-25}
         RUNTIME_IMAGE: ${RUNTIME_IMAGE:-eclipse-temurin:25-jre}
-        APP_VERSION: ${APP_VERSION:-0.2.9}
+        APP_VERSION: ${APP_VERSION:-0.2.11}
     image: rag-core-int:test
     restart: unless-stopped
     ports:
@@ -49,6 +49,9 @@ services:
       MILVUS_URI: ${MILVUS_URI:-http://host.docker.internal:19530}
       MILVUS_USERNAME: ${MILVUS_USERNAME:-root}
       MILVUS_PASSWORD: ${MILVUS_PASSWORD:-Milvus}
+      ELASTICSEARCH_URI: ${ELASTICSEARCH_URI:-http://host.docker.internal:9200}
+      ELASTICSEARCH_USERNAME: ${ELASTICSEARCH_USERNAME:-elastic}
+      ELASTICSEARCH_PASSWORD: ${ELASTICSEARCH_PASSWORD:-elastic}
       RAG_ENGINE_VECTOR: ${RAG_ENGINE_VECTOR:-milvus}
       RAG_ENGINE_FULL_TEXT: ${RAG_ENGINE_FULL_TEXT:-milvus}
       KINGBASE_URL: ${KINGBASE_URL:-jdbc:postgresql://host.docker.internal:54321/dify}
