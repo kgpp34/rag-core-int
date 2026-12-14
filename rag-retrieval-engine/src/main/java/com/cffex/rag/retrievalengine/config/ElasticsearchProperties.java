@@ -22,8 +22,7 @@ public record ElasticsearchProperties(
         String password,
         String contentFieldName,
         String metadataFieldName,
-        String embeddingFieldName,
-        boolean denseScoreThresholdEnabled
+        String embeddingFieldName
 ) {
 
     public ElasticsearchProperties {

@@ -8,7 +8,6 @@ import org.springframework.stereotype.Component;
 
 import com.cffex.rag.common.exception.RagServiceException;
 import com.cffex.rag.retrievalengine.application.debug.RetrievalDebugTraceWriter;
-import com.cffex.rag.retrievalengine.config.ElasticsearchProperties;
 import com.cffex.rag.retrievalengine.domain.DenseVectorSearchRequest;
 import com.cffex.rag.retrievalengine.domain.RetrievalCandidate;
 import com.cffex.rag.retrievalengine.domain.port.VectorSearchPort;
@@ -16,9 +15,8 @@ import com.cffex.rag.retrievalengine.domain.port.VectorSearchPort;
 /**
  * 基于 Elasticsearch knn 的 dense 向量检索适配器。
  *
- * <p>分数为 ES cosine 的 {@code _score = (1 + cos) / 2}。Dify 的 ES 实现不会按 score_threshold 过滤
- * dense 结果（阈值只决定是否写入 metadata.score），默认与其保持一致；
- * 需要真正过滤时打开 {@code elasticsearch.dense-score-threshold-enabled}。
+ * <p>分数为 ES cosine 的 {@code _score = (1 + cos) / 2}。
+ * 与 Milvus 一致，使用知识库的阈值开关和阈值过滤结果。
  */
 @Component
 public class ElasticsearchVectorSearchAdapter implements VectorSearchPort {
@@ -29,20 +27,17 @@ public class ElasticsearchVectorSearchAdapter implements VectorSearchPort {
     private final ElasticsearchSearchSupport searchSupport;
     private final ElasticsearchSearchRequestFactory searchRequestFactory;
     private final RetrievalDebugTraceWriter debugTraceWriter;
-    private final boolean scoreThresholdFilterEnabled;
 
     public ElasticsearchVectorSearchAdapter(
             ElasticsearchSearchClient searchClient,
             ElasticsearchSearchSupport searchSupport,
             ElasticsearchSearchRequestFactory searchRequestFactory,
-            RetrievalDebugTraceWriter debugTraceWriter,
-            ElasticsearchProperties properties
+            RetrievalDebugTraceWriter debugTraceWriter
     ) {
         this.searchClient = Objects.requireNonNull(searchClient);
         this.searchSupport = Objects.requireNonNull(searchSupport);
         this.searchRequestFactory = Objects.requireNonNull(searchRequestFactory);
         this.debugTraceWriter = Objects.requireNonNull(debugTraceWriter);
-        this.scoreThresholdFilterEnabled = properties.denseScoreThresholdEnabled();
     }
 
     @Override
@@ -76,7 +71,7 @@ public class ElasticsearchVectorSearchAdapter implements VectorSearchPort {
                     searchClient.search(request.collectionName(), body),
                     request.knowledgeBaseId()
             );
-            boolean filterApplied = scoreThresholdFilterEnabled && request.scoreThresholdEnabled();
+            boolean filterApplied = request.scoreThresholdEnabled();
             List<RetrievalCandidate> filteredCandidates = filterApplied
                     ? candidates.stream().filter(candidate -> candidate.finalScore() > request.scoreThreshold()).toList()
                     : candidates;

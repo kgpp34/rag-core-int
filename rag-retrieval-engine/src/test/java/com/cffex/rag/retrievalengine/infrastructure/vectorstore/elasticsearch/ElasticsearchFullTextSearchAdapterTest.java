@@ -47,7 +47,7 @@ class ElasticsearchFullTextSearchAdapterTest {
                 List.of("doc-1"),
                 "保证金",
                 10,
-                true,
+                false,
                 0.5d
         ));
 
@@ -61,7 +61,7 @@ class ElasticsearchFullTextSearchAdapterTest {
                 .containsEntry("must", Map.of("match", Map.of("page_content", "保证金")))
                 .containsEntry("filter", Map.of("terms", Map.of("metadata.document_id", List.of("doc-1"))));
 
-        // 与 Dify 一致：全文检索不应用 score_threshold
+        // 与 Milvus 一致：阈值开关关闭时保留全部全文检索结果。
         assertThat(candidates)
                 .extracting(RetrievalCandidate::chunkId, RetrievalCandidate::finalScore, RetrievalCandidate::sparseScore)
                 .containsExactly(
@@ -70,9 +70,28 @@ class ElasticsearchFullTextSearchAdapterTest {
                 );
     }
 
+    @Test
+    void search_filtersSparseScoresByKnowledgeBaseThreshold() throws Exception {
+        when(searchClient.search(eq("idx"), anyMap()))
+                .thenReturn(ElasticsearchVectorSearchAdapterTest.hits("""
+                        [
+                          {"_id": "high", "_score": 0.8, "_source": {"page_content": "high", "metadata": {"document_id": "doc-1"}}},
+                          {"_id": "equal", "_score": 0.7, "_source": {"page_content": "equal", "metadata": {"document_id": "doc-1"}}},
+                          {"_id": "low", "_score": 0.6, "_source": {"page_content": "low", "metadata": {"document_id": "doc-1"}}}
+                        ]
+                        """));
+
+        List<RetrievalCandidate> candidates = adapter().search(new FullTextSearchRequest(
+                "kb-1", "elasticsearch", "idx", List.of(), "test", 5, true, 0.7d));
+
+        assertThat(candidates).extracting(RetrievalCandidate::chunkId).containsExactly("high");
+        assertThat(candidates.getFirst().sparseScore()).isEqualTo(0.8d);
+        assertThat(candidates.getFirst().vectorScore()).isZero();
+    }
+
     private ElasticsearchFullTextSearchAdapter adapter() {
         ElasticsearchProperties properties = new ElasticsearchProperties(
-                "http://127.0.0.1:9200", "elastic", "elastic", null, null, null, false);
+                "http://127.0.0.1:9200", "elastic", "elastic", null, null, null);
         return new ElasticsearchFullTextSearchAdapter(
                 searchClient,
                 new ElasticsearchSearchSupport(properties, new ObjectMapper()),

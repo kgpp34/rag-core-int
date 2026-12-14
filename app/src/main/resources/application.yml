@@ -114,8 +114,6 @@ elasticsearch:
   content-field-name: page_content
   metadata-field-name: metadata
   embedding-field-name: vector
-  # Dify ES 实现不按 score_threshold 过滤 dense 结果，默认保持一致；置 true 则在适配器层过滤。
-  dense-score-threshold-enabled: false
 kingbase:
   # 「配了 url 就启用」，不再有 enabled 开关；未配置 url 时不建连接池、不注册 kingbase 端口。
   # 注意：url 必须由 KINGBASE_URL 环境变量提供，不要在这里写死默认值，

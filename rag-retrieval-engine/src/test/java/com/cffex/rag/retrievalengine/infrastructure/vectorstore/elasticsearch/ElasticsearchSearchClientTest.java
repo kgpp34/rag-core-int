@@ -23,7 +23,7 @@ class ElasticsearchSearchClientTest {
     @Test
     void search_postsToLowercaseIndexWithBasicAuth() {
         ElasticsearchProperties properties = new ElasticsearchProperties(
-                "http://es:9200", "elastic", "elastic", null, null, null, false);
+                "http://es:9200", "elastic", "elastic", null, null, null);
         RestClient.Builder builder = RestClient.builder()
                 .baseUrl(properties.uri())
                 .defaultHeaders(headers -> ElasticsearchSearchClient.applyBasicAuth(headers, properties));
@@ -46,7 +46,7 @@ class ElasticsearchSearchClientTest {
         HttpHeaders headers = new HttpHeaders();
         ElasticsearchSearchClient.applyBasicAuth(
                 headers,
-                new ElasticsearchProperties("http://es:9200", null, null, null, null, null, false)
+                new ElasticsearchProperties("http://es:9200", null, null, null, null, null)
         );
 
         assertThat(headers.containsKey(HttpHeaders.AUTHORIZATION)).isFalse();

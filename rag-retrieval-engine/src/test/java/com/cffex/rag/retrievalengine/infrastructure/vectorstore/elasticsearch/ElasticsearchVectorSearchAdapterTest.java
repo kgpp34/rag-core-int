@@ -45,7 +45,7 @@ class ElasticsearchVectorSearchAdapterTest {
                 ]
                 """));
 
-        List<RetrievalCandidate> candidates = adapter(false).search(new DenseVectorSearchRequest(
+        List<RetrievalCandidate> candidates = adapter().search(new DenseVectorSearchRequest(
                 "kb-1",
                 "elasticsearch",
                 "Vector_index_kb_1_Node",
@@ -84,7 +84,7 @@ class ElasticsearchVectorSearchAdapterTest {
     void search_omitsKnnFilterWhenNoDocIds() throws Exception {
         when(searchClient.search(any(), anyMap())).thenReturn(hits("[]"));
 
-        adapter(false).search(new DenseVectorSearchRequest("kb-1", "elasticsearch", "idx", List.of(),
+        adapter().search(new DenseVectorSearchRequest("kb-1", "elasticsearch", "idx", List.of(),
                 new float[]{0.1f}, 4, false, 0.0d));
 
         ArgumentCaptor<Map<String, Object>> bodyCaptor = ArgumentCaptor.forClass(Map.class);
@@ -95,19 +95,21 @@ class ElasticsearchVectorSearchAdapterTest {
     }
 
     @Test
-    void search_keepsResultsBelowThresholdLikeDifyByDefault() throws Exception {
+    void search_keepsResultsWhenKnowledgeBaseThresholdDisabled() throws Exception {
         when(searchClient.search(any(), anyMap())).thenReturn(twoScoredHits());
 
-        List<RetrievalCandidate> candidates = adapter(false).search(thresholdRequest());
+        List<RetrievalCandidate> candidates = adapter().search(new DenseVectorSearchRequest(
+                "kb-1", "elasticsearch", "idx", List.of(), new float[]{0.1f}, 5, false, 0.7d));
 
-        assertThat(candidates).extracting(RetrievalCandidate::chunkId).containsExactly("chunk-high", "chunk-low");
+        assertThat(candidates).extracting(RetrievalCandidate::chunkId)
+                .containsExactly("chunk-high", "chunk-equal", "chunk-low");
     }
 
     @Test
-    void search_filtersByThresholdWhenEnabledInProperties() throws Exception {
+    void search_filtersByKnowledgeBaseThreshold() throws Exception {
         when(searchClient.search(any(), anyMap())).thenReturn(twoScoredHits());
 
-        List<RetrievalCandidate> candidates = adapter(true).search(thresholdRequest());
+        List<RetrievalCandidate> candidates = adapter().search(thresholdRequest());
 
         assertThat(candidates).extracting(RetrievalCandidate::chunkId).containsExactly("chunk-high");
     }
@@ -116,22 +118,21 @@ class ElasticsearchVectorSearchAdapterTest {
     void search_wrapsClientFailureWithLowercaseIndexName() {
         when(searchClient.search(any(), anyMap())).thenThrow(new IllegalStateException("connection refused"));
 
-        assertThatThrownBy(() -> adapter(false).search(new DenseVectorSearchRequest("kb-1", "elasticsearch",
+        assertThatThrownBy(() -> adapter().search(new DenseVectorSearchRequest("kb-1", "elasticsearch",
                 "Vector_index_kb_1_Node", List.of(), new float[]{0.1f}, 4, false, 0.0d)))
                 .isInstanceOf(RagServiceException.class)
                 .hasMessageContaining("index=vector_index_kb_1_node")
                 .hasMessageContaining("connection refused");
     }
 
-    private ElasticsearchVectorSearchAdapter adapter(boolean denseScoreThresholdEnabled) {
+    private ElasticsearchVectorSearchAdapter adapter() {
         ElasticsearchProperties properties = new ElasticsearchProperties(
-                "http://127.0.0.1:9200", "elastic", "elastic", null, null, null, denseScoreThresholdEnabled);
+                "http://127.0.0.1:9200", "elastic", "elastic", null, null, null);
         return new ElasticsearchVectorSearchAdapter(
                 searchClient,
                 new ElasticsearchSearchSupport(properties, OBJECT_MAPPER),
                 new ElasticsearchSearchRequestFactory(properties),
-                debugTraceWriter,
-                properties
+                debugTraceWriter
         );
     }
 
@@ -144,6 +145,7 @@ class ElasticsearchVectorSearchAdapterTest {
         return hits("""
                 [
                   {"_id": "chunk-high", "_score": 0.8, "_source": {"page_content": "high", "metadata": {"document_id": "d1"}}},
+                  {"_id": "chunk-equal", "_score": 0.7, "_source": {"page_content": "equal", "metadata": {"document_id": "d3"}}},
                   {"_id": "chunk-low", "_score": 0.6, "_source": {"page_content": "low", "metadata": {"document_id": "d2"}}}
                 ]
                 """);

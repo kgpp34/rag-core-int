@@ -16,7 +16,7 @@ import com.cffex.rag.retrievalengine.domain.port.FullTextSearchPort;
  * 基于 Elasticsearch BM25 的全文检索适配器。
  *
  * <p>中文分词由索引 mapping 决定（elasticsearch-zh 索引检索时使用 ik_smart），这里只发 match 查询。
- * 与 Dify 一致：不应用 score_threshold，BM25 原始分写入 sparseScore。
+ * 与 Milvus 一致，按请求中的阈值开关过滤 BM25 原始分，分数写入 sparseScore。
  */
 @Component
 public class ElasticsearchFullTextSearchAdapter implements FullTextSearchPort {
@@ -69,16 +69,24 @@ public class ElasticsearchFullTextSearchAdapter implements FullTextSearchPort {
                     searchClient.search(request.collectionName(), body),
                     request.knowledgeBaseId()
             );
+            List<RetrievalCandidate> filteredCandidates = request.scoreThresholdEnabled()
+                    ? candidates.stream()
+                            .filter(candidate -> Objects.requireNonNullElse(candidate.sparseScore(), 0.0d)
+                                    > request.scoreThreshold())
+                            .toList()
+                    : candidates;
             if (debugTraceWriter.enabled()) {
                 debugTraceWriter.record("elasticsearch.sparse.response", Map.of(
                         "knowledgeBaseId", request.knowledgeBaseId(),
                         "collectionName", request.collectionName(),
+                        "scoreThresholdEnabled", request.scoreThresholdEnabled(),
+                        "scoreThreshold", request.scoreThreshold(),
                         "rawCount", candidates.size(),
-                        "count", candidates.size(),
-                        "candidates", debugTraceWriter.candidates(candidates)
+                        "count", filteredCandidates.size(),
+                        "candidates", debugTraceWriter.candidates(filteredCandidates)
                 ));
             }
-            return candidates;
+            return filteredCandidates;
         } catch (RagServiceException ex) {
             throw ex;
         } catch (RuntimeException ex) {
