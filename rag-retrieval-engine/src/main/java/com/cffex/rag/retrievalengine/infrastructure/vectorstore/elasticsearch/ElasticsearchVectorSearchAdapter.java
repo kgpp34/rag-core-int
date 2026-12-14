@@ -71,8 +71,7 @@ public class ElasticsearchVectorSearchAdapter implements VectorSearchPort {
                     searchClient.search(request.collectionName(), body),
                     request.knowledgeBaseId()
             );
-            boolean filterApplied = request.scoreThresholdEnabled();
-            List<RetrievalCandidate> filteredCandidates = filterApplied
+            List<RetrievalCandidate> filteredCandidates = request.scoreThresholdEnabled()
                     ? candidates.stream().filter(candidate -> candidate.finalScore() > request.scoreThreshold()).toList()
                     : candidates;
             if (debugTraceWriter.enabled()) {
@@ -80,7 +79,6 @@ public class ElasticsearchVectorSearchAdapter implements VectorSearchPort {
                         "knowledgeBaseId", request.knowledgeBaseId(),
                         "collectionName", request.collectionName(),
                         "scoreThresholdEnabled", request.scoreThresholdEnabled(),
-                        "scoreThresholdApplied", filterApplied,
                         "scoreThreshold", request.scoreThreshold(),
                         "rawCount", candidates.size(),
                         "count", filteredCandidates.size(),
