@@ -1,6 +1,5 @@
 package com.cffex.rag.metadatacacher.infrastructure.persistence;
 
-import com.cffex.rag.common.domain.metadata.KnowledgeBaseMeta;
 import com.cffex.rag.common.domain.metadata.ModelType;
 import com.cffex.rag.common.domain.metadata.RetrievalMode;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -18,7 +17,8 @@ final class MetadataConverter {
     private static final String ELASTICSEARCH_ENGINE_ID = "elasticsearch";
     private static final String DEFAULT_ENGINE_ID = "milvus";
     /** 本引擎已经实现过的存储端口；其余类型一律走默认引擎 */
-    private static final java.util.Set<String> SUPPORTED_ENGINE_IDS = java.util.Set.of("milvus", "kingbase");
+    private static final java.util.Set<String> SUPPORTED_ENGINE_IDS =
+            java.util.Set.of("milvus", ELASTICSEARCH_ENGINE_ID, "kingbase");
 
     private MetadataConverter() {
     }
@@ -39,24 +39,34 @@ final class MetadataConverter {
      * 解析知识库应该用哪个检索引擎。
      *
      * <p>优先级：{@code datasets.index_struct.type} &gt; 调用方给的本部署默认值 &gt; milvus。
-     * 认得的只有本引擎真正实现过的存储（milvus / kingbase）；其它类型
+     * Dify 的 {@code elasticsearch-zh} 等变体统一归一化为 {@code elasticsearch}；
+     * 认得的只有本引擎真正实现过的存储（milvus / elasticsearch / kingbase）；其它类型
      * （pgvector / weaviate / ...）视为“本部署未实现”，回落到默认值，
      * 避免 RetrieverRegistry 抛 "No storage port supports engineId=..."。
      * 新增存储引擎时在 {@link #SUPPORTED_ENGINE_IDS} 里加一条即可。
      */
-    static String resolveEngineId(String vectorType, String defaultEngineId) {
-        String fallback = normalizeEngineId(defaultEngineId);
-        if (vectorType == null || vectorType.isBlank()) {
+    static String resolveEngineId(String vectorStoreType, String defaultEngineId) {
+        String fallback = normalizeDefaultEngineId(defaultEngineId);
+        if (vectorStoreType == null || vectorStoreType.isBlank()) {
             return fallback;
         }
-        String candidate = vectorType.trim().toLowerCase(java.util.Locale.ROOT);
+        String candidate = normalizeEngineType(vectorStoreType);
         return SUPPORTED_ENGINE_IDS.contains(candidate) ? candidate : fallback;
     }
 
-    private static String normalizeEngineId(String engineId) {
-        return engineId == null || engineId.isBlank()
-                ? DEFAULT_ENGINE_ID
-                : engineId.trim().toLowerCase(java.util.Locale.ROOT);
+    private static String normalizeDefaultEngineId(String engineId) {
+        if (engineId == null || engineId.isBlank()) {
+            return DEFAULT_ENGINE_ID;
+        }
+        return normalizeEngineType(engineId);
+    }
+
+    private static String normalizeEngineType(String vectorStoreType) {
+        String normalized = vectorStoreType.trim().toLowerCase(java.util.Locale.ROOT);
+        if (normalized.startsWith(ELASTICSEARCH_ENGINE_ID)) {
+            return ELASTICSEARCH_ENGINE_ID;
+        }
+        return normalized;
     }
 
     static RetrievalMode toRetrievalMode(String code) {
@@ -74,21 +84,6 @@ final class MetadataConverter {
             return RetrievalMode.FULL_TEXT;
         }
         return RetrievalMode.SEMANTIC;
-    }
-
-    /**
-     * 把 Dify {@code index_struct.type}（如 milvus、elasticsearch、elasticsearch-zh）映射为检索引擎 ID。
-     * 缺省时回退到默认引擎；未识别的类型原样透传，由检索阶段的引擎注册表报出明确错误。
-     */
-    static String toEngineId(String vectorStoreType) {
-        if (vectorStoreType == null || vectorStoreType.isBlank()) {
-            return KnowledgeBaseMeta.DEFAULT_VECTOR_ENGINE_ID;
-        }
-        String normalized = vectorStoreType.trim().toLowerCase(java.util.Locale.ROOT);
-        if (normalized.startsWith("elasticsearch")) {
-            return ELASTICSEARCH_ENGINE_ID;
-        }
-        return normalized;
     }
 
     static String extractUploadFileId(String dataSourceInfo) {

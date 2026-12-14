@@ -75,6 +75,7 @@ class ElasticsearchVectorSearchAdapterTest {
                 .containsExactly(org.assertj.core.groups.Tuple.tuple("chunk-1", "doc-1", "content-1", 0.91d, null));
         assertThat(candidates.getFirst().metadata())
                 .containsEntry("knowledge_base_id", "kb-1")
+                .containsEntry("doc_id", "chunk-1")
                 .containsEntry("metadata", Map.of("document_id", "doc-1", "doc_id", "chunk-1"));
     }
 

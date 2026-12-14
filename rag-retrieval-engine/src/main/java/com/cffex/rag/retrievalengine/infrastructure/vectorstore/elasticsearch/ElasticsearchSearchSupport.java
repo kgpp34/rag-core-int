@@ -26,6 +26,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public class ElasticsearchSearchSupport {
 
     private static final String DOCUMENT_ID_METADATA_KEY = "document_id";
+    private static final String CHUNK_ID_METADATA_KEY = "doc_id";
     private static final String KNOWLEDGE_BASE_ID_METADATA_KEY = "knowledge_base_id";
     private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {
     };
@@ -93,10 +94,16 @@ public class ElasticsearchSearchSupport {
             entity.putAll(objectMapper.convertValue(source, MAP_TYPE));
         }
         entity.putIfAbsent(KNOWLEDGE_BASE_ID_METADATA_KEY, knowledgeBaseId);
+        Object rawMetadata = entity.get(properties.metadataFieldName());
+        // Dify 入库时把分段索引节点 ID 写在 metadata.doc_id 中；提到顶层供引用构建按 index_node_id 反查分段 position。
+        String indexNodeId = extractMetadataField(rawMetadata, CHUNK_ID_METADATA_KEY);
+        if (!indexNodeId.isBlank()) {
+            entity.putIfAbsent(CHUNK_ID_METADATA_KEY, indexNodeId);
+        }
         double score = hit.path("_score").asDouble(0.0d);
         return new RetrievalCandidate(
                 hit.path("_id").asText(""),
-                extractDocumentId(entity.get(properties.metadataFieldName())),
+                extractMetadataField(rawMetadata, DOCUMENT_ID_METADATA_KEY),
                 knowledgeBaseId,
                 Objects.toString(entity.get(properties.contentFieldName()), ""),
                 dense ? score : 0.0d,
@@ -105,10 +112,10 @@ public class ElasticsearchSearchSupport {
         );
     }
 
-    private static String extractDocumentId(Object metadata) {
+    private static String extractMetadataField(Object metadata, String key) {
         if (metadata instanceof Map<?, ?> map) {
-            Object documentId = map.get(DOCUMENT_ID_METADATA_KEY);
-            return documentId == null ? "" : documentId.toString();
+            Object value = map.get(key);
+            return value == null ? "" : value.toString();
         }
         return "";
     }

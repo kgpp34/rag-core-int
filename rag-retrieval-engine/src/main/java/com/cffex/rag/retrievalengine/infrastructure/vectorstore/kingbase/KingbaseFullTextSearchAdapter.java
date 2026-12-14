@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -25,7 +25,7 @@ import com.cffex.rag.retrievalengine.domain.port.FullTextSearchPort;
  * {@code gin (to_tsvector('cfg', text))} 表达式索引。
  */
 @Component
-@ConditionalOnProperty(prefix = "kingbase", name = "url")
+@ConditionalOnExpression("!'${kingbase.url:}'.trim().isEmpty()")
 public class KingbaseFullTextSearchAdapter implements FullTextSearchPort {
 
     static final String ENGINE_ID = "kingbase";

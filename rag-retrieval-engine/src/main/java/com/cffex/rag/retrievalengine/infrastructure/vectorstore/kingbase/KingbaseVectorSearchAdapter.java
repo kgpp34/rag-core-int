@@ -6,7 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -23,7 +23,7 @@ import com.cffex.rag.retrievalengine.domain.port.VectorSearchPort;
  * 分数换算为 {@code 1 - distance}，即越大越相似。
  */
 @Component
-@ConditionalOnProperty(prefix = "kingbase", name = "url")
+@ConditionalOnExpression("!'${kingbase.url:}'.trim().isEmpty()")
 public class KingbaseVectorSearchAdapter implements VectorSearchPort {
 
     static final String ENGINE_ID = "kingbase";

@@ -1,13 +1,13 @@
 package com.cffex.rag.metadatacacher.infrastructure.persistence;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import org.junit.jupiter.api.Test;
 
 import com.cffex.rag.common.domain.metadata.BusinessDomain;
-import com.cffex.rag.common.domain.metadata.KnowledgeBaseMeta;
 import com.cffex.rag.common.domain.retrieval.RetrievalCapability;
 import com.cffex.rag.metadatacacher.config.EngineProperties;
 import com.cffex.rag.metadatacacher.config.MetadataCacherProperties;
@@ -33,12 +33,15 @@ class DifyMetadataSourceTest {
                 new DifyDatasetMapper.DatasetRow("kb-1", "知识库一", "hybrid_search", "Vector_index_kb_1_Node",
                         "elasticsearch-zh", true,
                         15, true, true, 0.4d, 0.8d, 0.2d),
-                new DifyDatasetMapper.DatasetRow("kb-2", "知识库二", "hybrid_search", "collection-2", null, true,
+                new DifyDatasetMapper.DatasetRow("kb-2", "知识库二", "hybrid_search", "collection-2",
+                        "kingbase", true,
+                        null, false, false, 0.0d, 0.7d, 0.3d),
+                new DifyDatasetMapper.DatasetRow("kb-3", "知识库三", "hybrid_search", "collection-3",
+                        "pgvector", true,
+                        null, false, false, 0.0d, 0.7d, 0.3d),
+                new DifyDatasetMapper.DatasetRow("kb-4", "知识库四", "hybrid_search", "collection-4",
+                        null, true,
                         null, false, false, 0.0d, 0.7d, 0.3d)
-                new DifyDatasetMapper.DatasetRow("kb-1", "知识库一", "hybrid_search", "collection-1", true,
-                        15, true, true, 0.4d, 0.8d, 0.2d, "kingbase"),
-                new DifyDatasetMapper.DatasetRow("kb-2", "知识库二", "hybrid_search", "collection-2", true,
-                        null, false, false, 0.0d, 0.7d, 0.3d, "pgvector")
         ));
         FakeDocumentMapper documentMapper = new FakeDocumentMapper(List.of(
                 new DifyDocumentMapper.DocumentRow(
@@ -80,7 +83,8 @@ class DifyMetadataSourceTest {
         assertEquals("doc-1", payload.segmentMetasByIndexNodeId().get("seg-node-2").documentId());
         assertEquals(List.of("rd-data"), tagBindingMapper.requestedTagCodes);
         assertEquals(List.of("kb-2"), payload.domainToKnowledgeBases().get(BusinessDomain.RD_DATA));
-        assertEquals(List.of("kb-1"), payload.domainToKnowledgeBases().get(BusinessDomain.UNKNOWN));
+        assertEquals(Set.of("kb-1", "kb-3", "kb-4"),
+                Set.copyOf(payload.domainToKnowledgeBases().get(BusinessDomain.UNKNOWN)));
         assertEquals(1, payload.modelsById().size());
         assertEquals("document-a", payload.documentMetasById().get("doc-1").name());
         assertEquals("file-123", payload.documentMetasById().get("doc-1").uploadFileId());
@@ -103,19 +107,21 @@ class DifyMetadataSourceTest {
                 "Vector_index_kb_1_Node",
                 payload.knowledgeBasesById().get("kb-1").bindingOf(RetrievalCapability.VECTOR).targetName()
         );
+        // index_struct.type=elasticsearch-zh → 向量与全文都归一化并路由到 elasticsearch
         assertEquals("elasticsearch", payload.knowledgeBasesById().get("kb-1").vectorEngineId());
         assertEquals("elasticsearch", payload.knowledgeBasesById().get("kb-1").fullTextEngineId());
         assertEquals("elasticsearch",
                 payload.knowledgeBasesById().get("kb-1").bindingOf(RetrievalCapability.FULL_TEXT).engineId());
-        assertEquals(KnowledgeBaseMeta.DEFAULT_VECTOR_ENGINE_ID,
-                payload.knowledgeBasesById().get("kb-2").vectorEngineId());
         // index_struct.type=kingbase → 向量与全文都路由到 kingbase
-        assertEquals("kingbase", payload.knowledgeBasesById().get("kb-1").vectorEngineId());
-        assertEquals("kingbase", payload.knowledgeBasesById().get("kb-1").fullTextEngineId());
-        assertEquals("kingbase",
-                payload.knowledgeBasesById().get("kb-1").bindingOf(RetrievalCapability.VECTOR).engineId());
-        // 本部署未实现的存储类型（pgvector）回落 rag.engine.vector 配置的默认引擎
         assertEquals("kingbase", payload.knowledgeBasesById().get("kb-2").vectorEngineId());
+        assertEquals("kingbase", payload.knowledgeBasesById().get("kb-2").fullTextEngineId());
+        assertEquals("kingbase",
+                payload.knowledgeBasesById().get("kb-2").bindingOf(RetrievalCapability.VECTOR).engineId());
+        // 本部署未实现的存储类型（pgvector）与缺失 type（null）均回落 rag.engine.* 配置的默认引擎
+        assertEquals("kingbase", payload.knowledgeBasesById().get("kb-3").vectorEngineId());
+        assertEquals("kingbase", payload.knowledgeBasesById().get("kb-3").fullTextEngineId());
+        assertEquals("kingbase", payload.knowledgeBasesById().get("kb-4").vectorEngineId());
+        assertEquals("kingbase", payload.knowledgeBasesById().get("kb-4").fullTextEngineId());
     }
 
     @Test
