@@ -18,6 +18,7 @@ import io.milvus.v2.client.MilvusClientV2;
 @EnableConfigurationProperties({
         MilvusProperties.class,
         ElasticsearchProperties.class,
+        KingbaseProperties.class,
         ChatProperties.class,
         RetrievalDebugTraceProperties.class,
         RetrievalHttpClientProperties.class
