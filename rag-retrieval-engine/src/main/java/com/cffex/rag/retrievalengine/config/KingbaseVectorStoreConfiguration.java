@@ -3,7 +3,7 @@ package com.cffex.rag.retrievalengine.config;
 import javax.sql.DataSource;
 
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,7 +22,7 @@ import com.zaxxer.hikari.HikariDataSource;
  * 可以避免每条查询都发一次 {@code SET}，也不会把会话级 GUC 泄漏给池里的其他请求。
  */
 @Configuration
-@ConditionalOnProperty(prefix = "kingbase", name = "url")
+@ConditionalOnExpression("!'${kingbase.url:}'.trim().isEmpty()")
 public class KingbaseVectorStoreConfiguration {
 
     @Bean(name = "kingbaseDataSource", destroyMethod = "close")
