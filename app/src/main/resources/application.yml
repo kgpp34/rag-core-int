@@ -106,6 +106,14 @@ milvus:
   metadata-field-name: metadata
   embedding-field-name: vector
 
+elasticsearch:
+  uri: http://127.0.0.1:9200
+  username: elastic
+  password: elastic
+  # 字段映射与 Dify ElasticSearchVector 建索引时的 mapping 一致。
+  content-field-name: page_content
+  metadata-field-name: metadata
+  embedding-field-name: vector
 kingbase:
   # 「配了 url 就启用」，不再有 enabled 开关；未配置 url 时不建连接池、不注册 kingbase 端口。
   # 注意：url 必须由 KINGBASE_URL 环境变量提供，不要在这里写死默认值，
